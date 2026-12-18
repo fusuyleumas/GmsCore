@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Snippet manager -->
+    <string name="auth_snippet_title">JavaScript Snippets</string>
+    <string name="auth_snippet_add">New snippet</string>
+    <string name="auth_snippet_empty">No saved snippets yet.</string>
+    <string name="auth_snippet_close">Close</string>
+
+    <!-- Snippet editor -->
+    <string name="auth_snippet_edit">Edit snippet</string>
+    <string name="auth_snippet_name">Snippet name</string>
+    <string name="auth_snippet_code">JavaScript code</string>
+    <string name="auth_snippet_save">Save</string>
+    <string name="auth_snippet_cancel">Cancel</string>
+
+    <!-- Snippet management -->
+    <string name="auth_snippet_delete">Delete</string>
+    <string name="auth_snippet_delete_confirm">Delete this snippet?</string>
+
+    <!-- Input validation -->
+    <string name="auth_snippet_invalid_name">Enter a name containing 1 to %1$d characters.</string>
+    <string name="auth_snippet_empty_code">Enter JavaScript code.</string>
+    <string name="auth_snippet_save_failed">Unable to save snippet.</string>
+
+    <!-- Feedback -->
+    <string name="auth_snippet_saved">Snippet saved</string>
+    <string name="auth_snippet_updated">Snippet updated</string>
+    <string name="auth_snippet_deleted">Snippet deleted</string>
+
+</resources>
