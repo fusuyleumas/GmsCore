@@ -10,6 +10,7 @@ import android.widget.TextView
 import com.google.android.gms.R
 import java.net.URI
 import java.net.URISyntaxException
+import android.app.Activity
 
 class AuthBrowser @JvmOverloads constructor(
     private val webView: WebView,
@@ -31,6 +32,16 @@ class AuthBrowser @JvmOverloads constructor(
     private val reload = toolbar.findViewById<View>(
         R.id.auth_browser_reload
     )
+
+    private val bookmarkButton = toolbar.findViewById<View>(
+        R.id.auth_browser_bookmarks
+    )
+
+    private var bookmarkController: BookmarkController? = null
+
+    fun interface BookmarkNavigator {
+        fun open(target: AuthDestination)
+    }
 
     init {
         // Position the toolbar.
@@ -64,16 +75,63 @@ class AuthBrowser @JvmOverloads constructor(
             }
         }
 
-        // Hide unfinished features for now.
-        toolbar.findViewById<View>(
-            R.id.auth_browser_bookmarks
-        ).visibility = View.GONE
+        // Hidden until the host connects bookmark navigation.
+        bookmarkButton.visibility = View.GONE
 
+        // Additional tools will be implemented later.
         toolbar.findViewById<View>(
             R.id.auth_browser_more
         ).visibility = View.GONE
     }
+    // Connect bookmark management to the host activity.
+    fun setupBookmarks(
+        activity: Activity,
+        current: AuthDestination,
+        navigator: BookmarkNavigator
+    ) {
 
+        bookmarkController?.dismiss()
+
+        bookmarkController = BookmarkController(
+            activity,
+            current
+        ) { target ->
+
+            if (bookmarkButton.isShown &&
+                webView.isShown &&
+                isAccountPage()
+            ) {
+                navigator.open(target)
+            }
+        }
+
+        bookmarkButton.setOnClickListener {
+
+            if (webView.isShown && isAccountPage()) {
+                bookmarkController?.showBookmarks()
+            }
+        }
+
+        refresh()
+    }
+
+    // Restrict bookmark actions to the expected HTTPS origin.
+    private fun isAccountPage(): Boolean {
+
+        val url = webView.url ?: return false
+
+        return try {
+            val uri = URI(url)
+
+            uri.scheme.equals("https", true) &&
+                uri.rawAuthority.equals(
+                    "accounts.google.com",
+                    true
+                )
+        } catch (_: URISyntaxException) {
+            false
+        }
+    }
     // Extract the current HTTPS domain.
     private fun currentDomain(): String? {
         val url = webView.url ?: return null
@@ -105,6 +163,15 @@ class AuthBrowser @JvmOverloads constructor(
         }
 
         domain.text = host
+        val bookmarksAvailable =
+            bookmarkController != null && isAccountPage()
+
+        bookmarkButton.visibility = if (bookmarksAvailable) {
+            View.VISIBLE
+        } else {
+            bookmarkController?.dismiss()
+            View.GONE
+        }
 
         back.isEnabled = webView.canGoBack()
         back.alpha = if (back.isEnabled) 1f else 0.38f
@@ -115,6 +182,15 @@ class AuthBrowser @JvmOverloads constructor(
     // Hide toolbar during loading or authentication completion.
     fun hide() {
         toolbar.visibility = View.GONE
+        bookmarkButton.visibility = View.GONE
         domain.text = null
+        bookmarkController?.dismiss()
+    }
+
+    // Release bookmark resources.
+    fun dispose() {
+        hide()
+        bookmarkButton.setOnClickListener(null)
+        bookmarkController = null
     }
 }

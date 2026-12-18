@@ -57,6 +57,7 @@ import org.microg.gms.auth.AuthManager;
 import org.microg.gms.auth.AuthRequest;
 import org.microg.gms.auth.AuthResponse;
 import org.microg.gms.auth.browser.AuthBrowser;
+import org.microg.gms.auth.browser.AuthDestination;
 import org.microg.gms.checkin.CheckinManager;
 import org.microg.gms.checkin.LastCheckinInfo;
 import org.microg.gms.common.Constants;
@@ -134,6 +135,12 @@ public class LoginActivity extends AssistantActivity {
         RelativeLayout root = findViewById(R.id.auth_root);
         browser = new AuthBrowser(webView, root);
         root.addView(webView);
+        // Initialise bookmark management.
+        browser.setupBookmarks(
+                this,
+                AuthDestination.LOGIN,
+                this::openBookmark
+        );
 
         webView.setWebViewClient(new WebViewClientCompat() {
             @Override
@@ -260,6 +267,49 @@ public class LoginActivity extends AssistantActivity {
     public void onBackPressed() {
         super.onBackPressed();
         loginCanceled();
+    }
+
+    @Override
+    protected void onDestroy() {
+
+        if (browser != null) {
+            browser.dispose();
+        }
+
+        super.onDestroy();
+    }
+
+    private void openBookmark(AuthDestination target) {
+
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+
+        switch (target) {
+
+            case LOGIN:
+                loadLoginPage();
+                break;
+
+            case SIGNUP:
+                Intent signup = new Intent(
+                        LoginActivity.this,
+                        MainActivity.class
+                );
+
+                signup.setPackage(BuildConfig.APPLICATION_ID);
+
+                signup.putExtra(
+                        EXTRA_URL,
+                        GOOGLE_SIGNUP_URL
+                );
+
+                startActivityForResult(
+                        signup,
+                        REQUEST_CODE_SIGNUP
+                );
+                break;
+        }
     }
 
     private void setLoginWebViewVisibility(int visibility) {

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Bookmark Manager -->
+    <string name="auth_bookmark_add">Add bookmark</string>
+    <string name="auth_bookmark_empty">No saved bookmarks yet.</string>
+    <string name="auth_bookmark_close">Close</string>
+
+    <!-- Bookmark destinations -->
+    <string name="auth_bookmark_login">Google Sign In</string>
+    <string name="auth_bookmark_signup">Google Sign Up</string>
+    <string name="auth_bookmark_row">%1$s — %2$s</string>
+
+    <!-- Bookmark actions -->
+    <string name="auth_bookmark_open">Open</string>
+    <string name="auth_bookmark_rename">Rename</string>
+    <string name="auth_bookmark_delete">Delete</string>
+    <string name="auth_bookmark_save">Save</string>
+    <string name="auth_bookmark_cancel">Cancel</string>
+
+    <!-- Bookmark editor -->
+    <string name="auth_bookmark_name">Bookmark name</string>
+    <string name="auth_bookmark_invalid">Enter a valid bookmark name.</string>
+    <string name="auth_bookmark_delete_confirm">Delete this bookmark?</string>
+
+    <!-- Feedback -->
+    <string name="auth_bookmark_saved">Bookmark saved</string>
+    <string name="auth_bookmark_updated">Bookmark updated</string>
+    <string name="auth_bookmark_deleted">Bookmark deleted</string>
+
+</resources>
