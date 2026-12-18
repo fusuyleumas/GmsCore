@@ -50,6 +50,8 @@ class AuthBrowser @JvmOverloads constructor(
     )
 
     private var snippetController: SnippetController? = null
+    private var recoveryDialog: NetworkRecoveryDialog? = null
+    private var recoveryOffered = false
 
     private fun canUseTools(): Boolean {
         return snippetController != null &&
@@ -133,6 +135,10 @@ class AuthBrowser @JvmOverloads constructor(
 
         // Initialise local snippet management.
         snippetController = SnippetController(activity)
+
+        // Initialise shared network recovery.
+        dismissNetworkRecovery()
+        recoveryDialog = NetworkRecoveryDialog(activity)
 
         bookmarkController = BookmarkController(
             activity,
@@ -231,6 +237,59 @@ class AuthBrowser @JvmOverloads constructor(
         toolbar.visibility = View.VISIBLE
     }
 
+    // Handle eligible network failures for the current page.
+    fun handlePageLoadError(
+        errorCode: Int,
+        isMainFrame: Boolean,
+        requestMethod: String?,
+        failedUrl: String?
+    ) {
+        val recovery = recoveryDialog ?: return
+
+        if (recoveryOffered) return
+
+        val action = PageLoadAction.forError(
+            errorCode,
+            isMainFrame,
+            requestMethod
+        )
+
+        if (action == PageLoadAction.NO_CHANGE) {
+            return
+        }
+
+        val failedPage = failedUrl
+            ?.substringBefore('#')
+            ?: return
+
+        // Check that the failed document is still current.
+        fun isCurrentPage(): Boolean {
+            return isAccountPage() &&
+                webView.url?.substringBefore('#') == failedPage
+        }
+
+        if (!isCurrentPage()) return
+
+        recoveryOffered = true
+
+        recovery.show(action, Runnable {
+
+            if (action == PageLoadAction.OFFER_RETRY &&
+                recoveryOffered &&
+                recoveryDialog === recovery &&
+                isCurrentPage()
+            ) {
+                webView.reload()
+            }
+        })
+    }
+
+    // Reset recovery state during navigation or cleanup.
+    private fun dismissNetworkRecovery() {
+        recoveryOffered = false
+        recoveryDialog?.dismiss()
+    }
+
     // Hide snippet tools and dismiss active dialogs.
     private fun hideSnippetTools() {
         moreButton.visibility = View.GONE
@@ -246,6 +305,7 @@ class AuthBrowser @JvmOverloads constructor(
 
         bookmarkController?.dismiss()
         hideSnippetTools()
+        dismissNetworkRecovery()
     }
 
     // Release browser management resources.
@@ -259,5 +319,6 @@ class AuthBrowser @JvmOverloads constructor(
 
         bookmarkController = null
         snippetController = null
+        recoveryDialog = null
     }
 }
