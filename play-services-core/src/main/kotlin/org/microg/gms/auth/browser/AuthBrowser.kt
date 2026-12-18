@@ -11,6 +11,7 @@ import com.google.android.gms.R
 import java.net.URI
 import java.net.URISyntaxException
 import android.app.Activity
+import androidx.appcompat.widget.PopupMenu
 
 class AuthBrowser @JvmOverloads constructor(
     private val webView: WebView,
@@ -38,6 +39,24 @@ class AuthBrowser @JvmOverloads constructor(
     )
 
     private var bookmarkController: BookmarkController? = null
+
+    private val moreButton = toolbar.findViewById<View>(
+        R.id.auth_browser_more
+    )
+
+    private val toolsMenu = PopupMenu(
+        moreButton.context,
+        moreButton
+    )
+
+    private var snippetController: SnippetController? = null
+
+    private fun canUseTools(): Boolean {
+        return snippetController != null &&
+            moreButton.isShown &&
+            webView.isShown &&
+            isAccountPage()
+    }
 
     fun interface BookmarkNavigator {
         fun open(target: AuthDestination)
@@ -78,10 +97,29 @@ class AuthBrowser @JvmOverloads constructor(
         // Hidden until the host connects bookmark navigation.
         bookmarkButton.visibility = View.GONE
 
-        // Additional tools will be implemented later.
-        toolbar.findViewById<View>(
-            R.id.auth_browser_more
-        ).visibility = View.GONE
+        // Hidden until browser tools are connected.
+        moreButton.visibility = View.GONE
+
+        // Add the local snippet manager.
+        toolsMenu.menu.add(
+            R.string.auth_snippet_title
+        ).setOnMenuItemClickListener {
+
+            if (canUseTools()) {
+                snippetController?.showSnippets()
+            }
+
+            true
+        }
+
+        // Display the browser tools menu.
+        moreButton.setOnClickListener {
+
+            if (canUseTools()) {
+                toolsMenu.show()
+            }
+        }
+
     }
     // Connect bookmark management to the host activity.
     fun setupBookmarks(
@@ -91,6 +129,10 @@ class AuthBrowser @JvmOverloads constructor(
     ) {
 
         bookmarkController?.dismiss()
+        hideSnippetTools()
+
+        // Initialise local snippet management.
+        snippetController = SnippetController(activity)
 
         bookmarkController = BookmarkController(
             activity,
@@ -163,8 +205,18 @@ class AuthBrowser @JvmOverloads constructor(
         }
 
         domain.text = host
+
+        val accountPage = isAccountPage()
+
         val bookmarksAvailable =
-            bookmarkController != null && isAccountPage()
+            bookmarkController != null && accountPage
+
+        // Display snippet management tools.
+        if (snippetController != null && accountPage) {
+            moreButton.visibility = View.VISIBLE
+        } else {
+            hideSnippetTools()
+        }
 
         bookmarkButton.visibility = if (bookmarksAvailable) {
             View.VISIBLE
@@ -179,18 +231,33 @@ class AuthBrowser @JvmOverloads constructor(
         toolbar.visibility = View.VISIBLE
     }
 
+    // Hide snippet tools and dismiss active dialogs.
+    private fun hideSnippetTools() {
+        moreButton.visibility = View.GONE
+        toolsMenu.dismiss()
+        snippetController?.dismiss()
+    }
+
     // Hide toolbar during loading or authentication completion.
     fun hide() {
         toolbar.visibility = View.GONE
         bookmarkButton.visibility = View.GONE
         domain.text = null
+
         bookmarkController?.dismiss()
+        hideSnippetTools()
     }
 
-    // Release bookmark resources.
+    // Release browser management resources.
     fun dispose() {
         hide()
+
         bookmarkButton.setOnClickListener(null)
+        moreButton.setOnClickListener(null)
+
+        toolsMenu.menu.clear()
+
         bookmarkController = null
+        snippetController = null
     }
 }
