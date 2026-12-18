@@ -19,4 +19,7 @@
 
     <!-- Network recovery -->
     <string name="auth_browser_retry">Retry</string>
+    <string name="auth_browser_network_title">Unable to load page</string>
+    <string name="auth_browser_network_retry_message">Check your internet connection and try again.</string>
+    <string name="auth_browser_network_error_message">Check your internet connection. To avoid submitting data twice, this request will not be repeated.</string>
 </resources>
