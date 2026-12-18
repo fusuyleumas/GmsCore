@@ -5,6 +5,7 @@
 
 package org.microg.gms.accountsettings.ui
 
+import androidx.webkit.WebViewFeature
 import android.content.Intent
 import android.content.Intent.URI_INTENT_SCHEME
 import android.net.Uri
@@ -87,8 +88,86 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
                 }
             }
 
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceErrorCompat) {
+            // Forward eligible signup network failures.
+            private fun reportSignupError(
+                view: WebView?,
+                errorCode: Int,
+                requestMethod: String?,
+                failedUrl: String?
+            ) {
+                val browser = signupBrowser ?: return
+
+                if (view !== webView ||
+                    !pageLoading ||
+                    activity.isFinishing ||
+                    activity.isDestroyed
+                ) {
+                    return
+                }
+
+                if (!isSignupPage(failedUrl)) {
+                    return
+                }
+
+                browser.handlePageLoadError(
+                    errorCode = errorCode,
+                    isMainFrame = true,
+                    requestMethod = requestMethod,
+                    failedUrl = failedUrl
+                )
+            }
+
+            // Modern AndroidX WebView error handling.
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceErrorCompat
+            ) {
                 Log.w(TAG, "Error loading: $error")
+
+                if (signupBrowser == null ||
+                    android.os.Build.VERSION.SDK_INT < 21 ||
+                    !request.isForMainFrame
+                ) {
+                    return
+                }
+
+                if (!WebViewFeature.isFeatureSupported(
+                        WebViewFeature.WEB_RESOURCE_ERROR_GET_CODE
+                    )
+                ) {
+                    return
+                }
+
+                reportSignupError(
+                    view,
+                    error.errorCode,
+                    request.method,
+                    request.url.toString()
+                )
+            }
+
+            // Legacy WebView error handling, including API 19.
+            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+            override fun onReceivedError(
+                view: WebView?,
+                errorCode: Int,
+                description: String?,
+                failingUrl: String?
+            ) {
+                super.onReceivedError(
+                    view,
+                    errorCode,
+                    description,
+                    failingUrl
+                )
+
+                reportSignupError(
+                    view,
+                    errorCode,
+                    null,
+                    failingUrl
+                )
             }
 
             override fun onPageFinished(
@@ -227,19 +306,10 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
         }
     }
 
-    // Display browser tools only on signup pages.
-    private fun updateSignupToolbar(
-        browser: AuthBrowser?
-    ) {
+    // Identify supported signup pages.
+    private fun isSignupPage(url: String?): Boolean {
 
-        if (browser == null ||
-            activity.isFinishing ||
-            activity.isDestroyed
-        ) {
-            return
-        }
-
-        val uri = Uri.parse(webView.url ?: "")
+        val uri = Uri.parse(url ?: return false)
 
         val path = uri.encodedPath.orEmpty()
 
@@ -256,7 +326,21 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
                 true
             )
 
-        if (isTrustedOrigin && isSignupPath) {
+        return isTrustedOrigin && isSignupPath
+    }
+
+    // Display browser tools only on signup pages.
+    private fun updateSignupToolbar(
+        browser: AuthBrowser?
+    ) {
+        if (browser == null ||
+            activity.isFinishing ||
+            activity.isDestroyed
+        ) {
+            return
+        }
+
+        if (isSignupPage(webView.url)) {
             browser.refresh()
         } else {
             browser.hide()
