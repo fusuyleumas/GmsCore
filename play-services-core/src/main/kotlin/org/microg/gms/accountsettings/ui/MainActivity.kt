@@ -57,6 +57,10 @@ import org.microg.gms.profile.Build.VERSION.SDK_INT
 import org.microg.gms.profile.ProfileManager
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import android.content.ComponentName
+import org.microg.gms.auth.login.LoginActivity
+import org.microg.gms.auth.browser.AuthBrowser
+import org.microg.gms.auth.browser.AuthDestination
 
 private const val TAG = "AccountSettings"
 
@@ -166,6 +170,7 @@ private val ACTION_TO_SCREEN_ID = hashMapOf(
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
+    private var signupBrowser: AuthBrowser? = null
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
 
     private fun getSelectedAccountName(): String? = null
@@ -262,9 +267,53 @@ class MainActivity : AppCompatActivity() {
             }
             layout.addView(toolbar)
             layout.addView(progressBar)
+
+            // Attach browser toolbar only during signup.
+            if (isSignupLaunch(screenId, accountName)) {
+
+                signupBrowser = AuthBrowser(
+                    webView,
+                    layout,
+                    toolbar.id
+                )
+            }
+
             layout.addView(webView)
             setContentView(layout)
-            WebViewHelper(this, webView, ALLOWED_WEB_PREFIXES).openWebView(screenUrl, accountName, callingPackage)
+            // Initialise the existing WebView helper.
+            val webViewHelper = WebViewHelper(
+                this,
+                webView,
+                ALLOWED_WEB_PREFIXES
+            )
+            // Connect shared bookmark management.
+            signupBrowser?.setupBookmarks(
+                this,
+                AuthDestination.SIGNUP
+            ) { target ->
+
+                if (!isFinishing && !isDestroyed) {
+
+                    when (target) {
+
+                        AuthDestination.LOGIN -> {
+                            finish()
+                        }
+
+                        AuthDestination.SIGNUP -> {
+                            webViewHelper.restartSignup()
+                        }
+                    }
+                }
+            }
+
+            // Connect the signup browser toolbar.
+            webViewHelper.openWebView(
+                url = screenUrl,
+                accountName = accountName,
+                callingPackage = callingPackage,
+                signupBrowser = signupBrowser
+            )
             setResult(RESULT_OK)
         } else {
             Log.w(TAG, "Unknown screen id, can't open corresponding web page")
@@ -272,9 +321,48 @@ class MainActivity : AppCompatActivity() {
             finish()
         }
     }
+    // Identify signup launches from the original login activity.
+    private fun isSignupLaunch(
+        screenId: Int,
+        accountName: String?
+    ): Boolean {
+
+        if (screenId != 1 || accountName != null) {
+            return false
+        }
+
+        val expectedCaller = ComponentName(
+            this,
+            LoginActivity::class.java
+        )
+
+        if (callingActivity != expectedCaller) {
+            return false
+        }
+
+        val entryUrl = intent?.getStringExtra(EXTRA_URL)
+            ?: return false
+
+        val uri = Uri.parse(entryUrl)
+
+        return uri.scheme.equals("https", true) &&
+            uri.encodedAuthority.equals(
+                "accounts.google.com",
+                true
+            ) &&
+            uri.encodedPath == "/signup" &&
+            uri.encodedFragment == null
+    }
 
     override fun onDestroy() {
+
+        // Clean up signup browser resources.
+        signupBrowser?.dispose()
+        signupBrowser = null
+
         super.onDestroy()
+
+        // Preserve original executor cleanup.
         if (!executor.isShutdown) {
             executor.shutdown()
         }

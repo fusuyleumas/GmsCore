@@ -34,12 +34,19 @@ import org.microg.gms.common.PackageUtils
 import java.net.URLEncoder
 import java.util.Locale
 import androidx.core.net.toUri
+import android.graphics.Bitmap
+import org.microg.gms.auth.browser.AuthBrowser
 
 private const val TAG = "AccountSettingsWebView"
 
 class WebViewHelper(private val activity: MainActivity, private val webView: WebView, private val allowedPrefixes: Set<String> = emptySet<String>()) {
     private var saveUserAvatar = false
-    fun openWebView(url: String?, accountName: String?, callingPackage: String? = null) {
+    fun openWebView(
+        url: String?,
+        accountName: String?,
+        callingPackage: String? = null,
+        signupBrowser: AuthBrowser? = null
+    ) {
         prepareWebViewSettings(webView.settings, callingPackage)
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -51,13 +58,49 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
             }
         }
         webView.webViewClient = object : WebViewClientCompat() {
+            private var pageLoading = false
+
+            override fun onPageStarted(
+                view: WebView?,
+                url: String?,
+                favicon: Bitmap?
+            ) {
+                super.onPageStarted(view, url, favicon)
+
+                pageLoading = true
+                signupBrowser?.hide()
+            }
+
+            override fun doUpdateVisitedHistory(
+                view: WebView?,
+                url: String?,
+                isReload: Boolean
+            ) {
+                super.doUpdateVisitedHistory(
+                    view,
+                    url,
+                    isReload
+                )
+
+                if (!pageLoading) {
+                    updateSignupToolbar(signupBrowser)
+                }
+            }
+
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceErrorCompat) {
                 Log.w(TAG, "Error loading: $error")
             }
 
-            override fun onPageFinished(view: WebView?, url: String?) {
+            override fun onPageFinished(
+                view: WebView?,
+                url: String?
+            ) {
                 super.onPageFinished(view, url)
+
                 webView.visibility = View.VISIBLE
+                pageLoading = false
+
+                updateSignupToolbar(signupBrowser)
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
@@ -164,6 +207,62 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
         } else {
             loadWebViewUrl(urlWithLanguage)
         }
+    }
+
+    // Display browser tools only on signup pages.
+    private fun updateSignupToolbar(
+        browser: AuthBrowser?
+    ) {
+
+        if (browser == null) return
+
+        val uri = Uri.parse(webView.url ?: "")
+
+        val path = uri.encodedPath.orEmpty()
+
+        val isSignupPath =
+            path == "/signup" ||
+            path.startsWith("/signup/") ||
+            path == "/lifecycle/steps/signup" ||
+            path.startsWith("/lifecycle/steps/signup/")
+
+        val isTrustedOrigin =
+            uri.scheme.equals("https", true) &&
+            uri.encodedAuthority.equals(
+                "accounts.google.com",
+                true
+            )
+
+        if (isTrustedOrigin && isSignupPath) {
+            browser.refresh()
+        } else {
+            browser.hide()
+        }
+    }
+
+    // Reopen the supported Google signup entry point.
+    internal fun restartSignup() {
+
+        val signup = Uri.parse(
+            "https://accounts.google.com/signup"
+        ).buildUpon()
+
+        val originalUrl =
+            activity.intent?.getStringExtra(EXTRA_URL)
+
+        if (originalUrl != null) {
+
+            val biz = Uri.parse(originalUrl)
+                .getQueryParameter("biz")
+
+            if (biz != null) {
+                signup.appendQueryParameter("biz", biz)
+            }
+        }
+
+        loadWebViewUrl(
+            addLanguageParam(signup.build().toString())
+        )
     }
 
     private fun loadWebViewUrl(url: String?) {
