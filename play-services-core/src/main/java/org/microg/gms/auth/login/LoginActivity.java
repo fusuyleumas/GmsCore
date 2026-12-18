@@ -16,6 +16,9 @@
 
 package org.microg.gms.auth.login;
 
+import android.webkit.WebResourceRequest;
+import androidx.webkit.WebResourceErrorCompat;
+import androidx.webkit.WebViewFeature;
 import android.accounts.Account;
 import android.accounts.AccountAuthenticatorResponse;
 import android.accounts.AccountManager;
@@ -145,6 +148,70 @@ public class LoginActivity extends AssistantActivity {
         );
 
         webView.setWebViewClient(new WebViewClientCompat() {
+            // Check whether the login WebView can report an error.
+            private boolean canReportLoginError(WebView view) {
+                return view == webView
+                        && loginPageLoading
+                        && !isFinishing()
+                        && !isDestroyed();
+            }
+
+            // Modern AndroidX WebView error handling.
+            @Override
+            public void onReceivedError(
+                    WebView view,
+                    WebResourceRequest request,
+                    WebResourceErrorCompat error
+            ) {
+                if (!canReportLoginError(view)) {
+                    return;
+                }
+
+                if (android.os.Build.VERSION.SDK_INT < 21
+                        || !request.isForMainFrame()) {
+                    return;
+                }
+
+                if (!WebViewFeature.isFeatureSupported(
+                        WebViewFeature.WEB_RESOURCE_ERROR_GET_CODE
+                )) {
+                    return;
+                }
+
+                Uri failedUri = request.getUrl();
+
+                if (failedUri == null) {
+                    return;
+                }
+
+                browser.handlePageLoadError(
+                        error.getErrorCode(),
+                        true,
+                        request.getMethod(),
+                        failedUri.toString()
+                );
+            }
+
+            // Legacy WebView error handling, including API 19.
+            @SuppressWarnings("deprecation")
+            @Override
+            public void onReceivedError(
+                    WebView view,
+                    int errorCode,
+                    String description,
+                    String failingUrl
+            ) {
+                if (!canReportLoginError(view)) {
+                    return;
+                }
+
+                browser.handlePageLoadError(
+                        errorCode,
+                        true,
+                        null,
+                        failingUrl
+                );
+            }
             @Override
             public void onPageStarted(WebView view, String url,
                                       android.graphics.Bitmap favicon) {
