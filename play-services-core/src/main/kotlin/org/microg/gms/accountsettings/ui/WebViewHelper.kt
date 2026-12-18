@@ -58,7 +58,7 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
             }
         }
         webView.webViewClient = object : WebViewClientCompat() {
-            private var pageLoading = false
+            private var pageLoading = signupBrowser != null
 
             override fun onPageStarted(
                 view: WebView?,
@@ -97,7 +97,25 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
             ) {
                 super.onPageFinished(view, url)
 
+                // Preserve original WebView visibility behaviour.
                 webView.visibility = View.VISIBLE
+
+                // Apply additional checks only to signup tools.
+                if (signupBrowser == null || view !== webView) {
+                    return
+                }
+
+                // Ignore outdated document completion callbacks.
+                val finished = url?.substringBefore('#')
+                    ?: return
+
+                val current = webView.url?.substringBefore('#')
+                    ?: return
+
+                if (finished != current) {
+                    return
+                }
+
                 pageLoading = false
 
                 updateSignupToolbar(signupBrowser)
@@ -214,7 +232,12 @@ class WebViewHelper(private val activity: MainActivity, private val webView: Web
         browser: AuthBrowser?
     ) {
 
-        if (browser == null) return
+        if (browser == null ||
+            activity.isFinishing ||
+            activity.isDestroyed
+        ) {
+            return
+        }
 
         val uri = Uri.parse(webView.url ?: "")
 
