@@ -203,6 +203,7 @@
     <application
         android:allowBackup="true"
         android:forceQueryable="true"
+        android:fullBackupContent="@xml/auth_snippet_backup_rules"
         android:fullBackupOnly="true"
         android:icon="@mipmap/ic_app"
         android:roundIcon="@mipmap/ic_app"
