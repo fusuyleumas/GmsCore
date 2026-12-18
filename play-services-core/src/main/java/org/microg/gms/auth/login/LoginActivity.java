@@ -112,6 +112,7 @@ public class LoginActivity extends AssistantActivity {
 
     private WebView webView;
     private AuthBrowser browser;
+    private boolean loginPageLoading = true;
     private String accountType;
     private AccountManager accountManager;
     private AccountAuthenticatorResponse response;
@@ -147,13 +148,17 @@ public class LoginActivity extends AssistantActivity {
             public void onPageStarted(WebView view, String url,
                                       android.graphics.Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
+
+                loginPageLoading = true;
                 browser.hide();
             }
 
             @Override
-            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            public void doUpdateVisitedHistory(WebView view, String url,
+                                               boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
-                browser.refresh();
+
+                refreshLoginToolbarIfReady();
             }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
@@ -173,7 +178,6 @@ public class LoginActivity extends AssistantActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                    browser.refresh();
                 Log.d(TAG, "pageFinished: " + view.getUrl());
                 Uri uri = Uri.parse(view.getUrl());
 
@@ -193,6 +197,20 @@ public class LoginActivity extends AssistantActivity {
                 // IDK when this is called.
                 if (url.startsWith(PROGRAMMATIC_AUTH_URL))
                     closeWeb(true);
+                // Refresh tools after the current document finishes.
+                Uri finished = Uri.parse(url)
+                        .buildUpon()
+                        .fragment(null)
+                        .build();
+
+                Uri current = uri.buildUpon()
+                        .fragment(null)
+                        .build();
+
+                if (finished.equals(current)) {
+                    loginPageLoading = false;
+                    refreshLoginToolbarIfReady();
+                }
             }
         });
         if(getIntent().hasExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE)){
@@ -312,12 +330,23 @@ public class LoginActivity extends AssistantActivity {
         }
     }
 
+    // Refresh browser tools only when the page is ready.
+    private void refreshLoginToolbarIfReady() {
+        if (!loginPageLoading
+                && !isFinishing()
+                && !isDestroyed()
+                && webView.getVisibility() == VISIBLE) {
+
+            browser.refresh();
+        }
+    }
+
     private void setLoginWebViewVisibility(int visibility) {
         runOnUiThread(() -> {
             webView.setVisibility(visibility);
 
             if (visibility == VISIBLE) {
-                browser.refresh();
+                refreshLoginToolbarIfReady();
             } else {
                 browser.hide();
             }
