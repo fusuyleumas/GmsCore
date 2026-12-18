@@ -44,17 +44,19 @@ class AuthBrowser @JvmOverloads constructor(
         R.id.auth_browser_more
     )
 
+    private val textSelectionController =
+        TextSelectionController(webView)
+
     private val toolsMenu = PopupMenu(
         moreButton.context,
         moreButton
     )
 
-    private var snippetController: SnippetController? = null
     private var recoveryDialog: NetworkRecoveryDialog? = null
     private var recoveryOffered = false
 
     private fun canUseTools(): Boolean {
-        return snippetController != null &&
+        return bookmarkController != null &&
             moreButton.isShown &&
             webView.isShown &&
             isAccountPage()
@@ -102,22 +104,32 @@ class AuthBrowser @JvmOverloads constructor(
         // Hidden until browser tools are connected.
         moreButton.visibility = View.GONE
 
-        // Add the local snippet manager.
-        toolsMenu.menu.add(
-            R.string.auth_snippet_title
-        ).setOnMenuItemClickListener {
+        // Add the built-in text selection toggle.
+        val textSelectionItem = toolsMenu.menu.add(
+            R.string.auth_browser_allow_text_selection
+        ).apply {
+            isCheckable = true
+            isChecked = textSelectionController.enabled
 
-            if (canUseTools()) {
-                snippetController?.showSnippets()
+            setOnMenuItemClickListener { item ->
+                if (canUseTools()) {
+                    val allowSelection =
+                        !textSelectionController.enabled
+
+                    textSelectionController.enabled = allowSelection
+                    item.isChecked = allowSelection
+                    textSelectionController.applyToPage()
+                }
+
+                true
             }
-
-            true
         }
 
         // Display the browser tools menu.
         moreButton.setOnClickListener {
 
             if (canUseTools()) {
+                textSelectionItem.isChecked = textSelectionController.enabled
                 toolsMenu.show()
             }
         }
@@ -131,10 +143,7 @@ class AuthBrowser @JvmOverloads constructor(
     ) {
 
         bookmarkController?.dismiss()
-        hideSnippetTools()
-
-        // Initialise local snippet management.
-        snippetController = SnippetController(activity)
+        hideBrowserTools()
 
         // Initialise shared network recovery.
         dismissNetworkRecovery()
@@ -217,11 +226,12 @@ class AuthBrowser @JvmOverloads constructor(
         val bookmarksAvailable =
             bookmarkController != null && accountPage
 
-        // Display snippet management tools.
-        if (snippetController != null && accountPage) {
+        // Display browser tools and apply text selection.
+        if (bookmarkController != null && accountPage) {
             moreButton.visibility = View.VISIBLE
+            textSelectionController.applyToPage()
         } else {
-            hideSnippetTools()
+            hideBrowserTools()
         }
 
         bookmarkButton.visibility = if (bookmarksAvailable) {
@@ -290,11 +300,10 @@ class AuthBrowser @JvmOverloads constructor(
         recoveryDialog?.dismiss()
     }
 
-    // Hide snippet tools and dismiss active dialogs.
-    private fun hideSnippetTools() {
+    // Hide browser tools and dismiss the popup menu.
+    private fun hideBrowserTools() {
         moreButton.visibility = View.GONE
         toolsMenu.dismiss()
-        snippetController?.dismiss()
     }
 
     // Hide toolbar during loading or authentication completion.
@@ -304,7 +313,7 @@ class AuthBrowser @JvmOverloads constructor(
         domain.text = null
 
         bookmarkController?.dismiss()
-        hideSnippetTools()
+        hideBrowserTools()
         dismissNetworkRecovery()
     }
 
@@ -318,7 +327,6 @@ class AuthBrowser @JvmOverloads constructor(
         toolsMenu.menu.clear()
 
         bookmarkController = null
-        snippetController = null
         recoveryDialog = null
     }
 }
