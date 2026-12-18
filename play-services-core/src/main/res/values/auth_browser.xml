@@ -17,4 +17,6 @@
     <string name="auth_browser_bookmarks">Bookmarks</string>
     <string name="auth_browser_more">Browser tools</string>
 
+    <!-- Network recovery -->
+    <string name="auth_browser_retry">Retry</string>
 </resources>

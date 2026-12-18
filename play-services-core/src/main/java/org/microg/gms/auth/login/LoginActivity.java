@@ -113,6 +113,7 @@ public class LoginActivity extends AssistantActivity {
     private WebView webView;
     private AuthBrowser browser;
     private boolean loginPageLoading = true;
+    private boolean waitingForNetworkRetry = false;
     private String accountType;
     private AccountManager accountManager;
     private AccountAuthenticatorResponse response;
@@ -255,7 +256,33 @@ public class LoginActivity extends AssistantActivity {
     @Override
     protected void onNextButtonClicked() {
         super.onNextButtonClicked();
+
+        if (isFinishing() || isDestroyed()
+                || findViewById(R.id.next_button).getVisibility()
+                != View.VISIBLE) {
+            return;
+        }
+
+        // Retry initial connectivity without clearing cookies again.
+        if (waitingForNetworkRetry) {
+            waitingForNetworkRetry = false;
+
+            setNextButtonText(null);
+            setBackButtonText(null);
+
+            setTitle(R.string.just_a_sec);
+            setMessage(R.string.auth_connecting);
+
+            findViewById(R.id.progress_bar)
+                    .setVisibility(View.VISIBLE);
+
+            start();
+            return;
+        }
+
+        // Preserve original login state management.
         state++;
+
         if (state == 1) {
             init();
         } else if (state == -1) {
@@ -266,7 +293,17 @@ public class LoginActivity extends AssistantActivity {
     @Override
     protected void onBackButtonClicked() {
         super.onBackButtonClicked();
+
+        // Cancel while waiting for network recovery.
+        if (waitingForNetworkRetry) {
+            waitingForNetworkRetry = false;
+            loginCanceled();
+            return;
+        }
+
+        // Preserve original login state management.
         state--;
+
         if (state == -1) {
             loginCanceled();
         }
@@ -415,6 +452,12 @@ public class LoginActivity extends AssistantActivity {
             }
         } else {
             showError(R.string.no_network_error_desc);
+
+            // Allow manual network recovery.
+            waitingForNetworkRetry = true;
+
+            setBackButtonText(android.R.string.cancel);
+            setNextButtonText(R.string.auth_browser_retry);
         }
     }
 
