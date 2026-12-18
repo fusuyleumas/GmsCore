@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Shared browser toolbar button style -->
+    <style name="AuthBrowserButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="tint">?android:attr/textColorPrimary</item>
+    </style>
+
+    <!-- Browser toolbar labels -->
+    <string name="auth_browser_back">Go back</string>
+    <string name="auth_browser_reload">Reload page</string>
+    <string name="auth_browser_domain">Current website</string>
+    <string name="auth_browser_bookmarks">Bookmarks</string>
+    <string name="auth_browser_more">Browser tools</string>
+
+</resources>

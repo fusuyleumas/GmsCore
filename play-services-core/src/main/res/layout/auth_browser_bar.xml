@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/auth_browser_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="?android:attr/colorBackground"
+    android:visibility="gone">
+
+    <!-- Back button -->
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/auth_browser_back"
+        style="@style/AuthBrowserButton"
+        android:contentDescription="@string/auth_browser_back"
+        app:srcCompat="@drawable/ic_arrow_back" />
+
+    <!-- Current website domain -->
+    <TextView
+        android:id="@+id/auth_browser_domain"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:gravity="center_vertical"
+        android:ellipsize="start"
+        android:maxLines="1"
+        android:textDirection="ltr"
+        android:textSize="14sp"
+        android:textColor="?android:attr/textColorPrimary"
+        android:saveEnabled="false"
+        android:background="?attr/selectableItemBackground" />
+
+    <!-- Reload button -->
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/auth_browser_reload"
+        style="@style/AuthBrowserButton"
+        android:contentDescription="@string/auth_browser_reload"
+        app:srcCompat="@drawable/ic_refresh" />
+
+    <!-- Bookmark button -->
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/auth_browser_bookmarks"
+        style="@style/AuthBrowserButton"
+        android:contentDescription="@string/auth_browser_bookmarks"
+        app:srcCompat="@android:drawable/btn_star_big_off" />
+
+    <!-- More tools button -->
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/auth_browser_more"
+        style="@style/AuthBrowserButton"
+        android:contentDescription="@string/auth_browser_more"
+        app:srcCompat="@drawable/ic_more_vert" />
+
+</LinearLayout>

@@ -56,6 +56,7 @@ import org.microg.gms.auth.AuthConstants;
 import org.microg.gms.auth.AuthManager;
 import org.microg.gms.auth.AuthRequest;
 import org.microg.gms.auth.AuthResponse;
+import org.microg.gms.auth.browser.AuthBrowser;
 import org.microg.gms.checkin.CheckinManager;
 import org.microg.gms.checkin.LastCheckinInfo;
 import org.microg.gms.common.Constants;
@@ -109,6 +110,7 @@ public class LoginActivity extends AssistantActivity {
     private final DroidGuardHandler dgHandler = new DroidGuardHandler(this);
 
     private WebView webView;
+    private AuthBrowser browser;
     private String accountType;
     private AccountManager accountManager;
     private AccountAuthenticatorResponse response;
@@ -128,8 +130,24 @@ public class LoginActivity extends AssistantActivity {
         webView = createWebView(this);
         webView.addJavascriptInterface(new JsBridge(), "mm");
         authContent = (ViewGroup) findViewById(R.id.auth_content);
-        ((ViewGroup) findViewById(R.id.auth_root)).addView(webView);
+
+        RelativeLayout root = findViewById(R.id.auth_root);
+        browser = new AuthBrowser(webView, root);
+        root.addView(webView);
+
         webView.setWebViewClient(new WebViewClientCompat() {
+            @Override
+            public void onPageStarted(WebView view, String url,
+                                      android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                browser.hide();
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                browser.refresh();
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 Log.d(TAG, "shouldOverrideUrlLoading: url: " + url);
@@ -148,13 +166,14 @@ public class LoginActivity extends AssistantActivity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                    browser.refresh();
                 Log.d(TAG, "pageFinished: " + view.getUrl());
                 Uri uri = Uri.parse(view.getUrl());
 
                 // Begin login.
                 // Only required if client code does not invoke showView() via JSBridge
                 if ("identifier".equals(uri.getFragment()) || uri.getPath().endsWith("/identifier"))
-                    runOnUiThread(() -> webView.setVisibility(VISIBLE));
+                    setLoginWebViewVisibility(VISIBLE);
 
                 // Normal login.
                 if ("close".equals(uri.getFragment()))
@@ -241,6 +260,18 @@ public class LoginActivity extends AssistantActivity {
     public void onBackPressed() {
         super.onBackPressed();
         loginCanceled();
+    }
+
+    private void setLoginWebViewVisibility(int visibility) {
+        runOnUiThread(() -> {
+            webView.setVisibility(visibility);
+
+            if (visibility == VISIBLE) {
+                browser.refresh();
+            } else {
+                browser.hide();
+            }
+        });
     }
 
     private void init() {
@@ -333,7 +364,7 @@ public class LoginActivity extends AssistantActivity {
 
     private void closeWeb(boolean programmaticAuth) {
         setMessage(R.string.auth_finalize);
-        runOnUiThread(() -> webView.setVisibility(INVISIBLE));
+        setLoginWebViewVisibility(INVISIBLE);
         String cookies = CookieManager.getInstance().getCookie(programmaticAuth ? PROGRAMMATIC_AUTH_URL : EMBEDDED_SETUP_URL);
         String[] temp = cookies.split(";");
         for (String ar1 : temp) {
@@ -734,7 +765,7 @@ public class LoginActivity extends AssistantActivity {
 
         @JavascriptInterface
         public final void showView() {
-            runOnUiThread(() -> webView.setVisibility(VISIBLE));
+            setLoginWebViewVisibility(VISIBLE);
         }
 
         @JavascriptInterface
